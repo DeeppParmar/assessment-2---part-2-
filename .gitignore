@@ -17,3 +17,5 @@ evidence/*.tar.gz
 submission_package/
 *.zip
 .pgdata/
+risk/.coverage
+web/next-env.d.ts
