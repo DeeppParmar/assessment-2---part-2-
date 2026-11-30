@@ -5,7 +5,7 @@ from app.risk_engine import evaluate_risk
 
 
 def run_benchmark(iterations: int = 10000) -> None:
-    sample_fee_in = {"amount": "1234.5678", "rate_bps": 25, "min_fee": "0.5000", "max_fee": "50.0000"}
+    sample_fee_in = {"amount_str": "1234.5678", "rate_bps": 25, "min_fee_str": "0.5000", "max_fee_str": "50.0000"}
     sample_risk_in = {
         "user_id": "10000000-0000-4000-8000-000000000001",
         "amount_str": "1500.0000",
