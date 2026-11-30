@@ -19,6 +19,7 @@ export default function DisputesPage() {
   const [transferId, setTransferId] = useState('');
   const [reason, setReason] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const query = useQuery({
     queryKey: ['disputes'],
@@ -27,17 +28,21 @@ export default function DisputesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErr(null);
+    setSubmitting(true);
     try {
       await apiFetch('/disputes', {
         method: 'POST',
-        body: JSON.stringify({ transferId, reason }),
+        body: JSON.stringify({ transferId: transferId.trim(), reason }),
       });
       setTransferId('');
       setReason('');
       qc.invalidateQueries({ queryKey: ['disputes'] });
     } catch (error) {
       setErr((error as Error).message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -73,8 +78,8 @@ export default function DisputesPage() {
             <label htmlFor="dReason" className="block text-xs font-medium text-slate-700">Reason</label>
             <textarea id="dReason" value={reason} onChange={(e) => setReason(e.target.value)} required rows={3} className="mt-1 w-full rounded border border-slate-300 px-3 py-1.5 text-sm" />
           </div>
-          <button type="submit" className="rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-            Submit Dispute
+          <button type="submit" disabled={submitting} className="rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+            {submitting ? 'Submitting...' : 'Submit Dispute'}
           </button>
         </form>
       </section>

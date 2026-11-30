@@ -4,6 +4,7 @@ import { pool, withTx } from '../db/pool';
 import { AppError } from '../middleware/errorHandler';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { decodeCursor, encodeCursor, paginationQuerySchema } from '../utils/pagination';
+import { fromScaled, toScaled } from '../utils/money';
 import { recordAudit } from '../utils/audit';
 
 export const disputesRouter = Router();
@@ -64,6 +65,14 @@ disputesRouter.post('/', requireAuth, async (req, res, next) => {
       throw new AppError(403, 'FORBIDDEN', 'You can only dispute your own transfers');
     }
 
+    const existingOpen = await pool.query(
+      "SELECT id FROM disputes WHERE transfer_id = $1 AND status IN ('OPEN','UNDER_REVIEW')",
+      [body.transferId]
+    );
+    if (existingOpen.rowCount && existingOpen.rowCount > 0) {
+      throw new AppError(409, 'DISPUTE_EXISTS', 'An active dispute already exists for this transfer');
+    }
+
     const { rows } = await pool.query(
       `INSERT INTO disputes (user_id, transfer_id, reason)
        VALUES ($1, $2, $3)
@@ -106,6 +115,50 @@ disputesRouter.patch(
           [body.status, body.resolutionNote, req.user!.id, req.params.id]
         );
         if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Dispute not found');
+
+        if (body.status === 'RESOLVED_REFUND') {
+          const tRes = await client.query('SELECT * FROM transfers WHERE id = $1 FOR UPDATE', [rows[0].transfer_id]);
+          const t = tRes.rows[0];
+          if (t && t.state === 'POSTED') {
+            const [firstId, secondId] = [t.sender_wallet_id, t.receiver_wallet_id].sort();
+            const wRes = await client.query(
+              'SELECT id, balance::text FROM wallets WHERE id IN ($1, $2) ORDER BY id FOR UPDATE',
+              [firstId, secondId]
+            );
+            const sender = wRes.rows.find((w) => w.id === t.sender_wallet_id);
+            const receiver = wRes.rows.find((w) => w.id === t.receiver_wallet_id);
+            const amt = toScaled(t.amount);
+            if (toScaled(receiver.balance) < amt) {
+              throw new AppError(409, 'RECEIVER_INSUFFICIENT_FUNDS', 'Receiver lacks funds for dispute refund');
+            }
+            const jRes = await client.query(
+              `INSERT INTO journals (reference_type, reference_id, description)
+               VALUES ('REVERSAL', $1, $2) RETURNING id`,
+              [t.id, `Dispute refund: ${body.resolutionNote}`]
+            );
+            const revJId = jRes.rows[0].id;
+            const amtStr = fromScaled(amt);
+            await client.query(
+              `INSERT INTO entries (journal_id, wallet_id, direction, amount, currency) VALUES
+               ($1, $2, 'DEBIT', $3, $4),
+               ($1, $5, 'CREDIT', $3, $4)`,
+              [revJId, receiver.id, amtStr, t.currency, sender.id]
+            );
+            await client.query('UPDATE wallets SET balance = $1 WHERE id = $2', [
+              fromScaled(toScaled(receiver.balance) - amt),
+              receiver.id,
+            ]);
+            await client.query('UPDATE wallets SET balance = $1 WHERE id = $2', [
+              fromScaled(toScaled(sender.balance) + amt),
+              sender.id,
+            ]);
+            await client.query(
+              "UPDATE transfers SET state = 'REVERSED', reversal_journal_id = $1, updated_at = now() WHERE id = $2",
+              [revJId, t.id]
+            );
+          }
+        }
+
         await recordAudit(
           {
             actorId: req.user!.id,
