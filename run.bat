@@ -1,5 +1,6 @@
 @echo off
-where docker >nul 2>&1 || (echo [ERROR] Docker is not installed/running. Please start Docker Desktop! & pause & exit /b 1)
+where docker >nul 2>&1 || call install_docker.bat
+docker info >nul 2>&1 || (if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" & timeout /t 15 /nobreak >nul)
 docker compose up -d
 timeout /t 3 /nobreak >nul
 start http://localhost:3000
