@@ -1,0 +1,11 @@
+{
+  "name": "FinCore (Online Docker)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  "forwardPorts": [3000, 4000, 8000, 8025],
+  "postCreateCommand": "cp -n .env.local.example .env || true && docker compose build && docker compose up -d && sleep 6 && docker compose run --rm api node dist/db/migrate-seed.js"
+}
