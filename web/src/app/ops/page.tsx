@@ -61,6 +61,8 @@ export default function OpsConsolePage() {
       setActionMsg(`Transfer ${id.slice(0, 8)}... reversed`);
       qc.invalidateQueries({ queryKey: ['ops-transfers'] });
       qc.invalidateQueries({ queryKey: ['ops-audit'] });
+      qc.invalidateQueries({ queryKey: ['wallets'] });
+      qc.invalidateQueries({ queryKey: ['transfers'] });
     } catch (err) {
       setActionErr((err as Error).message);
     }
@@ -75,7 +77,10 @@ export default function OpsConsolePage() {
       });
       setActionMsg(`Dispute ${id.slice(0, 8)}... updated to ${status}`);
       qc.invalidateQueries({ queryKey: ['ops-disputes'] });
+      qc.invalidateQueries({ queryKey: ['ops-transfers'] });
       qc.invalidateQueries({ queryKey: ['ops-audit'] });
+      qc.invalidateQueries({ queryKey: ['wallets'] });
+      qc.invalidateQueries({ queryKey: ['transfers'] });
     } catch (err) {
       setActionErr((err as Error).message);
     }

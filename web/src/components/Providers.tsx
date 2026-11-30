@@ -42,6 +42,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setSession = (u: UserInfo, accessToken: string, refreshToken: string) => {
+    queryClient.clear();
     localStorage.setItem('fincore_user', JSON.stringify(u));
     localStorage.setItem('fincore_access_token', accessToken);
     localStorage.setItem('fincore_refresh_token', refreshToken);
@@ -49,6 +50,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    queryClient.clear();
     localStorage.removeItem('fincore_user');
     localStorage.removeItem('fincore_access_token');
     localStorage.removeItem('fincore_refresh_token');
