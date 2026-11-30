@@ -25,6 +25,7 @@ All builds, migrations, tests, and servers run inside Docker containers via `.ba
 |---|---|
 | `alice@fincore.test` | `customer` |
 | `bob@fincore.test` | `customer` |
+| `carol@fincore.test` | `customer` |
 | `support@fincore.test` | `support_agent` |
 | `ops@fincore.test` | `ops_analyst` |
 | `finance@fincore.test` | `finance_admin` |
