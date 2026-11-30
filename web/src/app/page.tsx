@@ -80,7 +80,16 @@ export default function DashboardPage() {
               <p className="mt-2 text-2xl font-bold text-slate-900">
                 {w.balance} <span className="text-sm font-medium text-slate-500">{w.currency}</span>
               </p>
-              <p className="mt-1 truncate text-xs text-slate-400">ID: {w.id}</p>
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-400">
+                <span className="truncate font-mono">ID: {w.id.slice(0, 8)}...{w.id.slice(-4)}</span>
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard.writeText(w.id)}
+                  className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-100"
+                >
+                  Copy ID
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -132,7 +141,16 @@ export default function DashboardPage() {
               <tbody className="divide-y divide-slate-100">
                 {transfersQuery.data.items.map((t) => (
                   <tr key={t.id}>
-                    <td className="py-2 pr-3 font-mono text-xs">{t.id.slice(0, 8)}...</td>
+                    <td className="py-2 pr-3 font-mono text-xs">
+                      {t.id.slice(0, 8)}...{' '}
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard.writeText(t.id)}
+                        className="ml-1 rounded border border-slate-200 px-1 py-0.5 text-[10px] text-slate-600 hover:bg-slate-100"
+                      >
+                        Copy
+                      </button>
+                    </td>
                     <td className="py-2 pr-3 font-semibold">
                       {t.amount} {t.currency}
                     </td>
