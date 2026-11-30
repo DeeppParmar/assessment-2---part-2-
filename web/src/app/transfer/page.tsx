@@ -27,10 +27,16 @@ export default function TransferPage() {
     queryFn: () => apiFetch<{ items: Array<{ id: string; currency: string; balance: string }> }>('/wallets'),
   });
 
+  const beneficiariesQuery = useQuery({
+    queryKey: ['beneficiaries'],
+    queryFn: () => apiFetch<{ items: Array<{ id: string; name: string; target_wallet_id: string; currency: string }> }>('/beneficiaries'),
+  });
+
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<TransferForm>({ resolver: zodResolver(transferSchema) });
 
@@ -95,6 +101,26 @@ export default function TransferPage() {
             ))}
           </select>
           {errors.senderWalletId && <p className="mt-1 text-xs text-rose-600">{errors.senderWalletId.message}</p>}
+        </div>
+        <div>
+          <label htmlFor="beneficiarySelect" className="block text-sm font-medium text-slate-700">
+            Quick-Select Saved Beneficiary
+          </label>
+          <select
+            id="beneficiarySelect"
+            defaultValue=""
+            onChange={(e) => {
+              if (e.target.value) setValue('receiverWalletId', e.target.value, { shouldValidate: true });
+            }}
+            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">Choose a saved beneficiary (or enter UUID below)...</option>
+            {beneficiariesQuery.data?.items.map((b) => (
+              <option key={b.id} value={b.target_wallet_id}>
+                {b.name} ({b.currency})
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <label htmlFor="receiverWalletId" className="block text-sm font-medium text-slate-700">
