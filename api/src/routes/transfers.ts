@@ -14,12 +14,17 @@ import { notificationQueue } from '../services/queue';
 
 export const transfersRouter = Router();
 
-const createTransferSchema = z.object({
-  senderWalletId: z.string().uuid(),
-  receiverWalletId: z.string().uuid(),
-  amount: moneyStringSchema,
-  description: z.string().max(200).optional(),
-});
+const createTransferSchema = z
+  .object({
+    senderWalletId: z.string().uuid(),
+    receiverWalletId: z.string().uuid().optional(),
+    receiverEmail: z.string().email().optional(),
+    amount: moneyStringSchema,
+    description: z.string().max(200).optional(),
+  })
+  .refine((d) => Boolean(d.receiverWalletId || d.receiverEmail), {
+    message: 'Either receiverWalletId or receiverEmail is required',
+  });
 
 function checkStepUpForLargeAmount(req: import('express').Request, amountScaled: bigint): void {
   if (amountScaled < 1000n * 10000n) return;
@@ -90,7 +95,21 @@ transfersRouter.post('/', requireAuth, async (req, res, next) => {
       throw new AppError(400, 'MISSING_IDEMPOTENCY_KEY', 'Idempotency-Key header (4-128 chars) is required');
     }
     const body = createTransferSchema.parse(req.body);
-    if (body.senderWalletId === body.receiverWalletId) {
+    let receiverWalletId = body.receiverWalletId;
+    if (!receiverWalletId && body.receiverEmail) {
+      const rwRes = await pool.query(
+        `SELECT w.id FROM wallets w
+           JOIN users u ON u.id = w.user_id
+          WHERE u.email = $1 AND w.wallet_type = 'USER'
+          ORDER BY w.created_at ASC LIMIT 1`,
+        [body.receiverEmail.toLowerCase()]
+      );
+      if (!rwRes.rows[0]) {
+        throw new AppError(404, 'RECEIVER_NOT_FOUND', `No wallet found for ${body.receiverEmail}`);
+      }
+      receiverWalletId = rwRes.rows[0].id;
+    }
+    if (body.senderWalletId === receiverWalletId) {
       throw new AppError(400, 'SAME_WALLET', 'Sender and receiver wallets must differ');
     }
     const amountScaled = toScaled(body.amount);
@@ -114,13 +133,13 @@ transfersRouter.post('/', requireAuth, async (req, res, next) => {
       }
 
       // Lock both wallets in deterministic ID order to prevent deadlocks
-      const [firstId, secondId] = [body.senderWalletId, body.receiverWalletId].sort();
+      const [firstId, secondId] = [body.senderWalletId, receiverWalletId!].sort();
       const wRes = await client.query(
         'SELECT id, user_id, currency, wallet_type, balance::text, status FROM wallets WHERE id IN ($1, $2) ORDER BY id FOR UPDATE',
         [firstId, secondId]
       );
       const sender = wRes.rows.find((w) => w.id === body.senderWalletId);
-      const receiver = wRes.rows.find((w) => w.id === body.receiverWalletId);
+      const receiver = wRes.rows.find((w) => w.id === receiverWalletId);
       if (!sender || !receiver) {
         throw new AppError(404, 'WALLET_NOT_FOUND', 'Sender or receiver wallet not found');
       }

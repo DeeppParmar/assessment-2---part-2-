@@ -9,7 +9,7 @@ import { apiFetch } from '@/lib/api';
 
 const transferSchema = z.object({
   senderWalletId: z.string().uuid('Select a sender wallet'),
-  receiverWalletId: z.string().uuid('Enter a valid receiver wallet UUID'),
+  receiverTarget: z.string().min(3, 'Enter receiver email or wallet UUID'),
   amount: z.string().regex(/^\d+(\.\d{1,4})?$/, 'Enter a valid decimal amount (up to 4 decimals)'),
   description: z.string().max(200).optional(),
   stepUpPassword: z.string().optional(),
@@ -56,12 +56,13 @@ export default function TransferPage() {
         });
         headers['X-Step-Up-Token'] = step.stepUpToken;
       }
+      const isEmail = values.receiverTarget.includes('@');
       const res = await apiFetch<{ transfer: { id: string; state: string; amount: string } }>('/transfers', {
         method: 'POST',
         headers,
         body: JSON.stringify({
           senderWalletId: values.senderWalletId,
-          receiverWalletId: values.receiverWalletId,
+          ...(isEmail ? { receiverEmail: values.receiverTarget.trim() } : { receiverWalletId: values.receiverTarget.trim() }),
           amount: values.amount,
           description: values.description,
         }),
@@ -110,11 +111,11 @@ export default function TransferPage() {
             id="beneficiarySelect"
             defaultValue=""
             onChange={(e) => {
-              if (e.target.value) setValue('receiverWalletId', e.target.value, { shouldValidate: true });
+              if (e.target.value) setValue('receiverTarget', e.target.value, { shouldValidate: true });
             }}
             className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
           >
-            <option value="">Choose a saved beneficiary (or enter UUID below)...</option>
+            <option value="">Choose a saved beneficiary (or enter email/UUID below)...</option>
             {beneficiariesQuery.data?.items.map((b) => (
               <option key={b.id} value={b.target_wallet_id}>
                 {b.name} ({b.currency})
@@ -123,11 +124,11 @@ export default function TransferPage() {
           </select>
         </div>
         <div>
-          <label htmlFor="receiverWalletId" className="block text-sm font-medium text-slate-700">
-            Receiver Wallet UUID
+          <label htmlFor="receiverTarget" className="block text-sm font-medium text-slate-700">
+            Receiver Email or Wallet UUID
           </label>
-          <input id="receiverWalletId" {...register('receiverWalletId')} placeholder="20000000-0000-4000-8000-000000000002" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
-          {errors.receiverWalletId && <p className="mt-1 text-xs text-rose-600">{errors.receiverWalletId.message}</p>}
+          <input id="receiverTarget" {...register('receiverTarget')} placeholder="bob@fincore.test" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+          {errors.receiverTarget && <p className="mt-1 text-xs text-rose-600">{errors.receiverTarget.message}</p>}
         </div>
         <div>
           <label htmlFor="amount" className="block text-sm font-medium text-slate-700">

@@ -32,10 +32,11 @@ export default function BeneficiariesPage() {
         method: 'POST',
         body: JSON.stringify({ password }),
       });
+      const isEmail = targetWalletId.includes('@');
       await apiFetch('/beneficiaries', {
         method: 'POST',
         headers: { 'X-Step-Up-Token': step.stepUpToken },
-        body: JSON.stringify({ name, targetWalletId }),
+        body: JSON.stringify({ name, ...(isEmail ? { targetEmail: targetWalletId.trim() } : { targetWalletId: targetWalletId.trim() }) }),
       });
       setName('');
       setTargetWalletId('');
@@ -73,8 +74,8 @@ export default function BeneficiariesPage() {
             <input id="bName" value={name} onChange={(e) => setName(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 px-3 py-1.5 text-sm" />
           </div>
           <div>
-            <label htmlFor="bWallet" className="block text-xs font-medium text-slate-700">Target Wallet UUID</label>
-            <input id="bWallet" value={targetWalletId} onChange={(e) => setTargetWalletId(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 px-3 py-1.5 text-sm" />
+            <label htmlFor="bWallet" className="block text-xs font-medium text-slate-700">Target Email or Wallet UUID</label>
+            <input id="bWallet" value={targetWalletId} onChange={(e) => setTargetWalletId(e.target.value)} placeholder="bob@fincore.test" required className="mt-1 w-full rounded border border-slate-300 px-3 py-1.5 text-sm" />
           </div>
           <div>
             <label htmlFor="bPass" className="block text-xs font-medium text-slate-700">Step-up Password</label>
