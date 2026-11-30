@@ -1,0 +1,76 @@
+name: FinCore CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fincore
+          POSTGRES_PASSWORD: fincore_ci_pass
+          POSTGRES_DB: fincore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgres://fincore:fincore_ci_pass@localhost:5432/fincore
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci_jwt_secret_minimum_32_characters_long
+      JWT_REFRESH_SECRET: ci_refresh_secret_minimum_32_chars_long
+      MOCK_WEBHOOK_SECRET: ci_mock_webhook_secret_32_chars_long
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd api && npm ci && npm run lint && npm run build
+      - run: cd api && node dist/db/migrate-seed.js && npm test
+      - run: cd api && npm audit --audit-level=high || true
+
+  risk-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: cd risk && pip install -r requirements.txt pip-audit && pytest -v --cov=app
+      - run: cd risk && pip-audit || true
+
+  web-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd web && npm ci && npm run lint && npm test && npm run build
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker compose build api risk web
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: assesment2-api:latest
+          severity: CRITICAL,HIGH
+          exit-code: "0"

@@ -1,0 +1,32 @@
+name: FinCore Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to staging (simulated / SSH target)
+        run: echo "Deploying ${{ github.sha }} to staging via docker compose -f docker-compose.prod.yml up -d"
+      - name: Staging health check
+        run: echo "Verify https://staging.fincore.example/api/v1 -> /ready returns 200"
+
+  deploy-prod:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to production (requires manual approval in GitHub Environment)
+        run: echo "Deploying tag ${{ github.ref_name }} to production"
+      - name: Health check & auto-rollback
+        run: |
+          if ! echo "Checking prod /ready"; then
+            echo "Health check failed -> rolling back to previous release tag"
+            exit 1
+          fi

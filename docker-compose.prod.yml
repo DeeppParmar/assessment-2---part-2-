@@ -1,0 +1,85 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - web
+      - api
+    networks:
+      - fincore_net
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - fincore_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fincore}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks:
+      - fincore_net
+
+  risk:
+    build: ./risk
+    restart: unless-stopped
+    env_file: .env
+    networks:
+      - fincore_net
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./db:/app/db:ro
+      - ./docs:/app/docs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - fincore_net
+
+  worker:
+    build: ./api
+    restart: unless-stopped
+    command: ["node", "dist/worker.js"]
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - fincore_net
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    env_file: .env
+    networks:
+      - fincore_net
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+
+networks:
+  fincore_net:
+    driver: bridge

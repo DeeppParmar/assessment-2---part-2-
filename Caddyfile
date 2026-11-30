@@ -1,0 +1,14 @@
+{$FINCORE_DOMAIN:localhost} {
+  handle /api/* {
+    reverse_proxy api:4000
+  }
+  handle /docs* {
+    reverse_proxy api:4000
+  }
+  handle /openapi.yaml {
+    reverse_proxy api:4000
+  }
+  handle {
+    reverse_proxy web:3000
+  }
+}

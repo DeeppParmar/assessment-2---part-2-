@@ -1,0 +1,5 @@
+# Protect ledger, migrations, and financial calculation logic
+/db/migrations/ @platform-admin @finance-admin
+/api/src/routes/transfers.ts @finance-admin @ops-analyst
+/risk/app/calculations.py @finance-admin
+/.github/workflows/ @platform-admin

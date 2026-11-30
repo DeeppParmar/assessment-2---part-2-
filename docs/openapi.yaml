@@ -1,0 +1,179 @@
+openapi: 3.0.3
+info:
+  title: FinCore Digital Wallet, Ledger & Payment API
+  version: 1.0.0
+  description: Simulated financial platform API (/api/v1). All funds and payment providers are synthetic/sandbox.
+servers:
+  - url: http://localhost:4000/api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
+paths:
+  /auth/register:
+    post:
+      summary: Register customer and create default USD wallet
+      responses:
+        '201': { description: Created }
+  /auth/login:
+    post:
+      summary: Login with email, password, and optional TOTP code
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token
+      responses:
+        '200': { description: New token pair }
+  /auth/step-up:
+    post:
+      summary: Step-up re-authentication for sensitive actions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Short-lived step-up token }
+  /wallets:
+    get:
+      summary: List wallets (cursor paginated)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Wallet list }
+    post:
+      summary: Create wallet
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Wallet created }
+  /wallets/{id}/entries:
+    get:
+      summary: List ledger entries for wallet
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Ledger entries }
+  /beneficiaries:
+    get:
+      summary: List beneficiaries
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Beneficiary list }
+    post:
+      summary: Add beneficiary (requires X-Step-Up-Token)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /transfers:
+    get:
+      summary: List transfers (cursor paginated, state filter)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Transfer list }
+    post:
+      summary: Create atomic double-entry transfer (requires Idempotency-Key)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Transfer posted }
+        '409': { description: Insufficient funds }
+        '422': { description: Idempotency key payload mismatch }
+  /transfers/{id}/reverse:
+    post:
+      summary: Reverse a POSTED transfer (ops/finance/platform_admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Reversed }
+  /payments/intents:
+    get:
+      summary: List payment intents
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Intent list }
+    post:
+      summary: Create sandbox payment intent
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Intent created }
+  /payments/webhooks:
+    post:
+      summary: Receive HMAC-SHA256 signed provider webhook
+      parameters:
+        - name: X-FinCore-Signature
+          in: header
+          required: true
+          schema: { type: string }
+        - name: X-FinCore-Timestamp
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Processed or deduplicated }
+  /payments/refunds:
+    post:
+      summary: Refund a posted payment intent
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Refund posted }
+  /disputes:
+    get:
+      summary: List disputes
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Dispute list }
+    post:
+      summary: Open dispute
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Dispute opened }
+  /statements/{walletId}:
+    get:
+      summary: Generate JSON or CSV statement
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: walletId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Statement }
+  /ops/audit:
+    get:
+      summary: List append-only audit log
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Audit entries }
+  /ops/risk-alerts:
+    get:
+      summary: List risk alerts
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Risk alerts }
+  /ops/reconciliation:
+    get:
+      summary: List settlement reconciliation records
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Settlements }
