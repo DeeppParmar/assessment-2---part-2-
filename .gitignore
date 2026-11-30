@@ -16,3 +16,4 @@ evidence/*.tar.gz
 !evidence/.gitkeep
 submission_package/
 *.zip
+.pgdata/
